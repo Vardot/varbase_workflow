@@ -15,13 +15,18 @@
         // When dropdown1 changes, update dropdown2
         dropdown1.on('change', function syncToDropdown2() {
           const selectedValue = $(this).val();
-          dropdown2.val(selectedValue).trigger('change');
+          // Skip when already in sync, so the two handlers do not loop.
+          if (dropdown2.val() !== selectedValue) {
+            dropdown2.val(selectedValue).trigger('change');
+          }
         });
 
         // When dropdown2 changes, update dropdown1
         dropdown2.on('change', function syncToDropdown1() {
           const selectedValue = $(this).val();
-          dropdown1.val(selectedValue).trigger('change');
+          if (dropdown1.val() !== selectedValue) {
+            dropdown1.val(selectedValue).trigger('change');
+          }
         });
       }
     },
