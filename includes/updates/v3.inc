@@ -16,11 +16,14 @@ function varbase_workflow_update_103001() {
   }
 
   // Grant the Site Admin user role with generate token permissions.
-  user_role_grant_permissions('site_admin', [
-    'access tokens overview',
-    'renew token',
-    'delete token',
-  ]);
+  // grantPermission() per item: grantPermissions() needs Drupal 11.5.
+  $site_admin = \Drupal::entityTypeManager()->getStorage('user_role')->loadOverrideFree('site_admin');
+  if ($site_admin) {
+    foreach (['access tokens overview', 'renew token', 'delete token'] as $permission) {
+      $site_admin->grantPermission($permission);
+    }
+    $site_admin->save();
+  }
 
   // Auto grant access unpublished for limited applicable entity types.
   varbase_workflow__auto_grant_access_unpublished();
