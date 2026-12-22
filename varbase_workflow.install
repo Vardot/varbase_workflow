@@ -7,11 +7,11 @@
 
 use Drupal\Core\Recipe\Recipe;
 use Drupal\Core\Recipe\RecipeRunner;
+use Drupal\varbase_workflow\AccessUnpublishedPermissions;
 use Vardot\Entity\EntityDefinitionUpdateManager;
 use Vardot\Installer\ModuleInstallerFactory;
 
-// Include all helpers and updates.
-include_once __DIR__ . '/includes/helpers.inc';
+// Include all updates.
 include_once __DIR__ . '/includes/updates.inc';
 
 /**
@@ -40,7 +40,7 @@ function varbase_workflow_install() {
   ModuleInstallerFactory::addPermissions('varbase_workflow');
 
   // Auto grant access unpublished for limited applicable entity types.
-  varbase_workflow__auto_grant_access_unpublished();
+  \Drupal::service(AccessUnpublishedPermissions::class)->autoGrant();
 
   // Rebuild the state of subscribed events for ECA.
   // This is equivalent to running: drush eca:subscriber:rebuild

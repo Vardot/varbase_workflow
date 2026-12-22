@@ -1,5 +1,7 @@
 # Varbase Workflow
 
+> **3.2.x is the Drupal 12 line** (`3.2.x-dev`, no release yet). It supports Drupal 12 only. Drupal 11 sites update to 3.1.x first, upgrade to Drupal 12, then move to 3.2.x.
+
 ![Varbase Logo](logo.png)
 
 This module gives you content workflow tools that work out of the box. It's
@@ -86,7 +88,7 @@ tracking progress.
 
 ## Requirements and dependencies
 
-You need Drupal 11.2+ and PHP 8.1+. The module will pull in these other
+You need Drupal 12 and PHP 8.5+. The module will pull in these other
 modules automatically:
 - Content Planner
 - Scheduler  
