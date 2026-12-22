@@ -4,7 +4,7 @@
 # Two halves:
 #   1. The standard Drupal CI validation jobs (composer-lint, cspell, eslint,
 #      phpcs, phpstan, phpunit) provided by the drupalci templates. phpunit
-#      runs the module's tests/src Kernel + Functional tests on Drupal ~11.3.
+#      runs the module's tests/src Kernel + Functional tests on Drupal 12.
 #   2. A varbase-e2e BDD browser-test job (Playwright + Cucumber-js) that runs
 #      the tests/features/drupal/** suite against a freshly installed Drupal
 #      Standard site provisioned by the tests/varbase_workflow_test recipe (which
@@ -20,6 +20,8 @@ include:
       - "/includes/include.drupalci.workflows.yml"
 
 variables:
+  # Contrib that blocks the Drupal 12 composer build (CI only).
+  _LENIENT_ALLOW_LIST: "content_moderation_notifications,content_planner,moderation_sidebar,scheduler"
   # PHP 8.5 for the drupalci job images (the template default is PHP 8.3).
   _TARGET_PHP: "8.5"
   COMPOSER_FLAGS: "--no-strict-lock"
@@ -40,8 +42,16 @@ composer-lint:
   allow_failure: false
 cspell:
   allow_failure: false
+# Drupal 12 core runs ESLint 10 (flat config); the template job still passes
+# eslintrc-only flags, so lint with the project's eslint.config.mjs.
 eslint:
   allow_failure: false
+  script:
+    - !reference [.get-node-modules]
+    - cd $DRUPAL_PROJECT_FOLDER
+    - touch $CI_PROJECT_DIR/_eslint.patch
+    - $CI_PROJECT_DIR/$_WEB_ROOT/core/node_modules/.bin/eslint --version
+    - $CI_PROJECT_DIR/$_WEB_ROOT/core/node_modules/.bin/eslint --no-error-on-unmatched-pattern $_ESLINT_EXTRA .
 phpcs:
   allow_failure: false
 phpstan:
@@ -95,18 +105,28 @@ varbase-e2e-test:
     expire_in: 7 days
   before_script:
     - !reference [.fragments, web_db]
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT site:install standard
-        --db-url=$SIMPLETEST_DB --account-name=webmaster --account-pass=dD.123123ddd
-        --site-name="Varbase Workflow Test" -y
-    # Varbase roles that the module config grants to (create before install; plain drush, no PHP).
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create editor 'Editor' || true
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create content_admin 'Content admin' || true
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create site_admin 'Site admin' || true
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create seo_admin 'SEO admin' || true
+    # CI-only: contrib without a Drupal 12 release comes in through the
+    # lenient plugin; let the test site enable it on Drupal 12.
+    - |
+      find "$CI_PROJECT_DIR/$_WEB_ROOT/modules/contrib" -name '*.info.yml' | while read -r f; do
+        if grep -q '^core_version_requirement:' "$f"; then
+          sed -i -E "s/^core_version_requirement:.*/core_version_requirement: '>=11'/" "$f"
+        else
+          echo "core_version_requirement: '>=11'" >> "$f"
+        fi
+      done
+    - php $CI_PROJECT_DIR/vendor/bin/dr install standard --password=dD.123123ddd --site-name="Varbase Workflow Test"
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '$u = \Drupal\user\Entity\User::load(1); $u->setUsername("webmaster"); $u->save();'
+    # Varbase roles that the module config grants to (create before install).
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php 'if (!\Drupal\user\Entity\Role::load("editor")) { \Drupal\user\Entity\Role::create(["id" => "editor", "label" => "Editor"])->save(); }' || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php 'if (!\Drupal\user\Entity\Role::load("content_admin")) { \Drupal\user\Entity\Role::create(["id" => "content_admin", "label" => "Content admin"])->save(); }' || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php 'if (!\Drupal\user\Entity\Role::load("site_admin")) { \Drupal\user\Entity\Role::create(["id" => "site_admin", "label" => "Site admin"])->save(); }' || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php 'if (!\Drupal\user\Entity\Role::load("seo_admin")) { \Drupal\user\Entity\Role::create(["id" => "seo_admin", "label" => "SEO admin"])->save(); }' || true
     # Install varbase_workflow; provides the Varbase Editorial and Simple content
     # moderation workflows + the moderated content overview.
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:install varbase_workflow -y || true
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::service("module_installer")->install(["varbase_workflow"]);' || true
+    - php $CI_PROJECT_DIR/vendor/bin/dr cache:rebuild
+    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
     - !reference [.fragments, node_playwright]
   script:
     # cucumber.js loads only tests/features/drupal/**. Disable varbase-e2e's auto
@@ -130,9 +150,8 @@ varbase-e2e-test:
 # Allow the Varbase stack Composer plugins in the CI build (allow-plugins lives in varbase_project, not modules).
 composer:
   variables:
-    # Test on the current Drupal 11.4 release (11.4.8 was the first with the Twig
-    # 3.30 fix, #3625969), and ignore the project-derived core version.
-    DRUPAL_CORE: "11.4.9"
+    # Drupal 12 only: the gitlab_templates $CORE_STABLE is still Drupal 11.
+    DRUPAL_CORE: "12.0.1"
     IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
   before_script:
     - composer config --no-plugins allow-plugins.composer/installers true || true
@@ -145,7 +164,7 @@ composer:
     - composer config --no-plugins allow-plugins.php-http/discovery true || true
     - composer config --no-plugins allow-plugins.tbachert/spi true || true
     - composer config --no-plugins allow-plugins.vardot/varbase-patches true || true
-    - composer require --no-update vardot/varbase-patches:~9.2.0
+    - composer require --no-update vardot/varbase-patches:9.3.x-dev
 
 stylelint:
   variables:

@@ -4,6 +4,8 @@
 
 # Varbase Workflow
 
+> **2.3.x is the Drupal 12 line** (`2.3.x-dev`, no release yet). It supports Drupal 12 only. Drupal 11 sites update to 2.2.x first, upgrade to Drupal 12, then move to 2.3.x.
+
 Varbase Workflow includes a toolkit for robust, quick, and enterprise content
  moderation features. Varbase Workflow is useful for small sites with simple
  publishing workflow to enterprise complex publishing workflows, all thanks
