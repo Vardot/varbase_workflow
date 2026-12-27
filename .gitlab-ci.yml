@@ -167,3 +167,5 @@ composer:
     - composer config --no-plugins allow-plugins.tbachert/spi true || true
     - composer config --no-plugins allow-plugins.vardot/varbase-patches true || true
     - composer require --no-update vardot/varbase-patches:~10.1.0
+    # Varbase 10.1.x ships Drush 13; the template would otherwise pull the latest (15).
+    - composer require --no-update drush/drush:^13
